@@ -150,4 +150,30 @@ LIBURING_2.15 {
 LIBURING_2.16 {
 	global:
 		io_uring_setup_buf_ring_param;
+		io_uring_perm_check;
+		io_uring_perm_check_report;
+		io_uring_perm_default_logger;
+		io_uring_perm_op_from_opcode;
+		io_uring_perm_op_str;
+		io_uring_perm_reason_str;
+		io_uring_perm_result_message;
+		io_uring_perm_result_write_fd;
+		io_uring_perm_policy_new;
+		io_uring_perm_policy_free;
+		io_uring_perm_policy_add_rule;
+		io_uring_perm_policy_set_default;
+		io_uring_perm_policy_dedup_init;
+		io_uring_perm_policy_dedup_clear;
+		io_uring_perm_policy_stats;
+		io_uring_perm_policy_set_logger;
+		io_uring_perm_resolve_target;
+		io_uring_perm_target_identity_equal;
+		io_uring_perm_submit;
+		io_uring_perm_begin;
+		io_uring_perm_ticket_sqe;
+		io_uring_perm_ticket_result;
+		io_uring_perm_ticket_target_fd;
+		io_uring_perm_commit;
+		io_uring_perm_cancel;
+		io_uring_perm_ticket_free;
 } LIBURING_2.15;

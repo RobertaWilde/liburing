@@ -197,6 +197,7 @@ test_srcs := \
 	pipe-direct-fixed.c \
 	pipe-eof.c \
 	pipe-reuse.c \
+	perm-check.c \
 	poll.c \
 	poll-cancel.c \
 	poll-cancel-all.c \

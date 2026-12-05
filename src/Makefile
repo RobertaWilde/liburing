@@ -51,7 +51,7 @@ LINK_FLAGS+=$(LDFLAGS)
 
 all: $(all_targets)
 
-liburing_srcs := setup.c queue.c register.c syscall.c version.c
+liburing_srcs := setup.c queue.c register.c syscall.c version.c perm.c
 
 ifeq ($(CONFIG_NOLIBC),y)
 	liburing_srcs += nolibc.c
@@ -108,6 +108,7 @@ $(ffi_libname): $(liburing_ffi_objs) $(liburing_ffi_sobjs) $(liburing_sobjs) $(r
 install: $(all_targets)
 	install -D -m 644 $(root)/src/include/liburing/io_uring.h $(includedir)/liburing/io_uring.h
 	install -D -m 644 $(root)/src/include/liburing.h $(includedir)/liburing.h
+	install -D -m 644 $(root)/src/include/liburing/perm.h $(includedir)/liburing/perm.h
 	install -D -m 644 include/liburing/compat.h $(includedir)/liburing/compat.h
 	install -D -m 644 $(root)/src/include/liburing/barrier.h $(includedir)/liburing/barrier.h
 	install -D -m 644 include/liburing/io_uring_version.h $(includedir)/liburing/io_uring_version.h
@@ -127,6 +128,7 @@ endif
 uninstall:
 	@rm -f $(includedir)/liburing/io_uring.h
 	@rm -f $(includedir)/liburing.h
+	@rm -f $(includedir)/liburing/perm.h
 	@rm -f $(includedir)/liburing/compat.h
 	@rm -f $(includedir)/liburing/barrier.h
 	@rm -f $(includedir)/liburing/sanitize.h

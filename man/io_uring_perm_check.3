@@ -1,0 +1,151 @@
+.\" SPDX-License-Identifier: MIT
+.TH io_uring_perm_check 3 "December 6, 2026" "liburing-2.16" "liburing Manual"
+.SH NAME
+io_uring_perm_check, io_uring_perm_policy_new, io_uring_perm_policy_add_rule,
+io_uring_perm_submit, io_uring_perm_begin, io_uring_perm_commit \-
+pre-submission permission validation for io_uring requests
+.SH SYNOPSIS
+.nf
+.B #include <liburing.h>
+.B #include <liburing/perm.h>
+.PP
+.BI "enum io_uring_perm_decision io_uring_perm_check(struct io_uring_perm_policy *" pol ","
+.IB "                              const struct io_uring_perm_request *" req ","
+.IB "                              struct io_uring_perm_result *" res ");"
+.PP
+.BI "struct io_uring_perm_policy *io_uring_perm_policy_new(enum io_uring_perm_decision " default_decision ");"
+.BI "int io_uring_perm_policy_add_rule(struct io_uring_perm_policy *" pol ","
+.IB "                                   const struct io_uring_perm_rule *" rule ");"
+.BI "void io_uring_perm_policy_free(struct io_uring_perm_policy *" pol ");"
+.PP
+.BI "int io_uring_perm_submit(struct io_uring *" ring ","
+.IB "                        struct io_uring_perm_policy *" pol ","
+.IB "                        const struct io_uring_perm_request *" req ","
+.IB "                        io_uring_perm_prep_fn " prep "," void *" prep_arg ","
+.IB "                        struct io_uring_perm_result *" res ");"
+.PP
+.BI "io_uring_perm_ticket *io_uring_perm_begin(struct io_uring *" ring ","
+.IB "                                          struct io_uring_perm_policy *" pol ","
+.IB "                                          const struct io_uring_perm_request *" req ","
+.IB "                                          struct io_uring_perm_result *" res ");"
+.BI "int io_uring_perm_commit(struct io_uring *" ring ", io_uring_perm_ticket *" tk ");"
+.BI "int io_uring_perm_cancel(struct io_uring *" ring ", io_uring_perm_ticket *" tk ");"
+.BI "void io_uring_perm_ticket_free(io_uring_perm_ticket *" tk ");"
+.PP
+.BI "const char *io_uring_perm_reason_str(enum io_uring_perm_reason " reason ");"
+.BI "const char *io_uring_perm_op_str(enum io_uring_perm_op " op ");"
+.BI "enum io_uring_perm_op io_uring_perm_op_from_opcode(int " opcode ");"
+.BI "int io_uring_perm_result_write_fd(const struct io_uring_perm_result *" res ","
+.IB "                                   int " fd ");"
+.fi
+.SH DESCRIPTION
+The permission layer implements the explicit flow
+.B Request \-> Target \-> Operation \-> Validation result
+and guarantees that validation happens before an SQE is reserved or the
+submission queue tail is advanced. A rejected request is never enqueued.
+.PP
+A
+.B struct io_uring_perm_request
+names the request id (or zero for a content fingerprint), the
+.I target
+file (a path and/or an open fd with an optional captured device/inode
+identity snapshot), and the
+.I operation
+class, either directly as an
+.B enum io_uring_perm_op
+or derived from the raw io_uring opcode with
+.BR io_uring_perm_op_from_opcode (3).
+.PP
+A policy holds an ordered list of
+.B struct io_uring_perm_rule
+entries. Each rule matches a target path (exact or prefix), an operation bit
+mask and optionally a pinned device/inode identity, and carries an ALLOW or
+DENY decision. The first matching rule decides; if none matches, the policy
+default decision (usually DENY) is used.
+.PP
+.B io_uring_perm_check ()
+runs the complete flow without touching a ring: operation classification,
+optional fresh target inspection
+.RB ( IO_URING_PERM_F_VERIFY_TARGET ),
+policy matching and duplicate-request tracking. It fills
+.B struct io_uring_perm_result
+with the decision, a machine-readable reason code, the underlying errno, the
+observed target identity and a human-readable
+.IR message .
+Unknown operation types are rejected with
+.B IO_URING_PERM_REASON_OP_UNKNOWN
+; a deleted target with
+.B IO_URING_PERM_REASON_TARGET_MISSING
+; a target whose identity changed against the snapshot with
+.B IO_URING_PERM_REASON_TARGET_REPLACED
+; and a repeated request id/fingerprint with
+.B IO_URING_PERM_REASON_DUPLICATE .
+.PP
+Rejection reasons are emitted through the policy logger (by default a
+one-line report is written to file descriptor 2) and can also be rendered
+with
+.BR io_uring_perm_result_write_fd ()
+or the
+.B io_uring_perm_result_fprint ()
+inline stdio helper. A custom logger is installed with
+.BR io_uring_perm_policy_set_logger ().
+.PP
+For ring submissions,
+.B io_uring_perm_submit ()
+runs the check, reserves an SQE only on ALLOW, invokes the caller prep
+callback, performs a final target gate immediately before the tail flush and
+then calls
+.BR io_uring_submit (3).
+The ticket API
+.BR io_uring_perm_begin (),
+.BR io_uring_perm_commit (),
+.BR io_uring_perm_cancel ()
+and
+.BR io_uring_perm_ticket_free ()
+provides the same ordering for callers that prepare the SQE themselves; a
+late rejection rolls the reserved SQE slot back. Setting
+.B IO_URING_PERM_F_PIN_FD
+opens the target path and binds the SQE to the verified inode.
+.SH "PERFORMANCE"
+The hot validation path is in-memory: a short ordered rule scan, a hash
+duplicate lookup and message formatting. On contemporary hardware 100\,000
+calls to
+.B io_uring_perm_check ()
+complete in well under 200 ms; enabling
+.B IO_URING_PERM_F_VERIFY_TARGET
+adds one
+.BR fstatat (2)
+per check.
+.SH "RETURN VALUE"
+.B io_uring_perm_check ()
+and
+.B io_uring_perm_check_report ()
+return
+.B IO_URING_PERM_ALLOW
+or
+.B IO_URING_PERM_DENY .
+.B io_uring_perm_submit ()
+and
+.B io_uring_perm_commit ()
+return the number of submitted SQEs on success or a negative
+.B errno
+on rejection (typically
+.B \-EPERM
+for policy/duplicate/replacement denials,
+.B \-ENOENT
+for a missing target and
+.B \-EACCES
+for an access failure). Policy constructors return NULL on allocation
+failure; rule and tracker functions return 0 on success or a negative errno.
+.SH EXAMPLE
+See
+.B test/perm-check.c
+in the liburing source tree for a complete executable specification of the
+flow, the four boundary cases and the 100\,000-submission benchmark.
+.SH "SEE ALSO"
+.BR io_uring_submit (3),
+.BR io_uring_get_sqe (3),
+.BR io_uring_prep_read (3),
+.BR io_uring_prep_write (3),
+.BR fstatat (2),
+.BR rename (2)

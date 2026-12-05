@@ -4,6 +4,7 @@
 #define LIBURING_ARCH_GENERIC_SYSCALL_H
 
 #include <fcntl.h>
+#include <sys/stat.h>
 
 static inline int __sys_io_uring_register(unsigned int fd, unsigned int opcode,
 					  const void *arg, unsigned int nr_args)
@@ -94,6 +95,28 @@ static inline int __sys_close(int fd)
 {
 	int ret;
 	ret = close(fd);
+	return (ret < 0) ? -errno : ret;
+}
+
+static inline int __sys_write(int fd, const void *buf, size_t count)
+{
+	ssize_t ret;
+	ret = write(fd, buf, count);
+	return (ret < 0) ? -errno : (int) ret;
+}
+
+static inline int __sys_fstat(int fd, struct stat *st)
+{
+	int ret;
+	ret = fstat(fd, st);
+	return (ret < 0) ? -errno : ret;
+}
+
+static inline int __sys_newfstatat(int dirfd, const char *pathname,
+				   struct stat *st, int flags)
+{
+	int ret;
+	ret = fstatat(dirfd, pathname, st, flags);
 	return (ret < 0) ? -errno : ret;
 }
 

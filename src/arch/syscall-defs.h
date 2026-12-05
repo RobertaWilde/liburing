@@ -4,6 +4,7 @@
 #define LIBURING_ARCH_SYSCALL_DEFS_H
 
 #include <fcntl.h>
+#include <sys/stat.h>
 
 static inline int __sys_open(const char *pathname, int flags, mode_t mode)
 {
@@ -59,6 +60,26 @@ static inline int __sys_setrlimit(int resource, const struct rlimit *rlim)
 static inline int __sys_close(int fd)
 {
 	return (int) __do_syscall1(__NR_close, fd);
+}
+
+static inline int __sys_write(int fd, const void *buf, size_t count)
+{
+	return (int) __do_syscall3(__NR_write, fd, buf, count);
+}
+
+static inline int __sys_fstat(int fd, struct stat *st)
+{
+#ifdef __NR_fstat
+	return (int) __do_syscall2(__NR_fstat, fd, st);
+#else
+	return (int) __do_syscall4(__NR_newfstatat, fd, "", st, AT_EMPTY_PATH);
+#endif
+}
+
+static inline int __sys_newfstatat(int dirfd, const char *pathname,
+				   struct stat *st, int flags)
+{
+	return (int) __do_syscall4(__NR_newfstatat, dirfd, pathname, st, flags);
 }
 
 static inline int __sys_io_uring_register(unsigned int fd, unsigned int opcode,
